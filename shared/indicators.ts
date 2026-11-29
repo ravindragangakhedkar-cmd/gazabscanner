@@ -188,12 +188,12 @@ export function computePVOSeries(
 }
 
 /**
- * Market Bias (CEREBR by Professor X):
- * Period = 100, Smoothing = 50, Oscillator Period = 7, Show HA Candles = Disabled
+ * Market Bias (CEREBR by Professor X) — Daily timeframe:
+ * Period = 100, Smoothing = 100, Oscillator Period = 7, Show HA Candles = Disabled
  */
 export function computeMarketBias(bars: OhlcvBar[]) {
   const period = 100;
-  const smoothing = 50;
+  const smoothing = 100;
   const oscPeriod = 7;
 
   const opens = bars.map((b) => b.open);
