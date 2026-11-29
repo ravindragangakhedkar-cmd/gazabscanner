@@ -76,16 +76,18 @@ export function computeSMA(values: number[], period: number): number[] {
 }
 
 /**
- * BBWP Indicator:
- * - Basis SMA(20), Standard Deviation = 2
- * - Lookback Period = 100 days
- * - Smoothed with SMA(7)
+ * BBWP Indicator.
+ * Defaults preserve the existing 1-hour confluence settings; daily analysis
+ * explicitly supplies the requested SMA(7), StdDev(2), and 100-bar lookback.
  */
-export function computeBBWPSeries(closes: number[]): number[] {
-  const bbLen = 20;
-  const stdMult = 2;
-  const lookback = 100;
-  const smaSmooth = 7;
+export function computeBBWPSeries(
+  closes: number[],
+  settings: { basisLength?: number; standardDeviation?: number; lookback?: number; smoothingLength?: number } = {},
+): number[] {
+  const bbLen = settings.basisLength ?? 20;
+  const stdMult = settings.standardDeviation ?? 2;
+  const lookback = settings.lookback ?? 100;
+  const smaSmooth = settings.smoothingLength ?? 7;
 
   const bbw: number[] = closes.map((_, idx) => {
     const start = Math.max(0, idx - bbLen + 1);
@@ -160,22 +162,28 @@ export function classifyBBWPStatus(
 }
 
 /**
- * Price Volume Oscillator (12, 9, 6):
- * Fast EMA(6) vs Slow EMA(12) on Price*Volume, Signal EMA(9)
+ * Price Volume Oscillator on Price*Volume.
+ * Defaults preserve the existing 1-hour confluence settings; daily analysis
+ * explicitly supplies the requested 12/26/9 configuration.
  */
-export function computePVOSeries(bars: OhlcvBar[]): {
+export function computePVOSeries(
+  bars: OhlcvBar[],
+  fastLength = 6,
+  slowLength = 12,
+  signalLength = 9,
+): {
   pvo: number[];
   signal: number[];
 } {
   const pv = bars.map((b) => Math.max(1, b.close * Math.max(1, b.volume)));
-  const emaFast = computeEMA(pv, 6);
-  const emaSlow = computeEMA(pv, 12);
+  const emaFast = computeEMA(pv, fastLength);
+  const emaSlow = computeEMA(pv, slowLength);
   const pvo = pv.map((_, i) => {
     const slow = emaSlow[i];
     if (!slow || slow === 0) return 0;
     return ((emaFast[i] - slow) / slow) * 100;
   });
-  const signal = computeEMA(pvo, 9);
+  const signal = computeEMA(pvo, signalLength);
   return { pvo, signal };
 }
 
@@ -603,14 +611,19 @@ export function analyzeStockData(
   }
 
   const closes = bars.map((b) => b.close);
-  const bbwpSeries = computeBBWPSeries(closes);
-  const bbwpSma9Series = computeSMA(bbwpSeries, 9);
+  const bbwpSeries = computeBBWPSeries(closes, {
+    basisLength: 7,
+    standardDeviation: 2,
+    lookback: 100,
+    smoothingLength: 7,
+  });
+  const bbwpSma9Series = computeSMA(bbwpSeries, 7);
   const { bbwpSma9, bbwpSlope, bbwpStatus } = classifyBBWPStatus(
     bbwpSeries,
     bbwpSma9Series,
     lastIdx,
   );
-  const { pvo, signal: pvoSig } = computePVOSeries(bars);
+  const { pvo, signal: pvoSig } = computePVOSeries(bars, 12, 26, 9);
   const ema10Series = computeEMA(closes, 10);
   const ema20Series = computeEMA(closes, 20);
   const mb = computeMarketBias(bars);
